@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tech News Scraper</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .stats {
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        .controls {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        button {
+            background: white;
+            color: #667eea;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .news-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 25px;
+        }
+
+        .news-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s, box-shadow 0.3s;
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .news-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .news-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        .news-description {
+            color: #666;
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+
+        .news-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+        }
+
+        .news-source {
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.85rem;
+        }
+
+        .news-link {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.2s;
+        }
+
+        .news-link:hover {
+            color: #764ba2;
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.5rem;
+            padding: 40px;
+        }
+
+        .error {
+            background: #ff4757;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .success {
+            background: #2ed573;
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin: 20px 0;
+            animation: slideDown 0.5s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                transform: translateY(-100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗞️ Tech News Scraper</h1>
+            <p>Live news scraped from BBC Technology</p>
+        </header>
+
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-number" id="totalNews">0</div>
+                <div>Total Articles</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="lastUpdate">Never</div>
+                <div>Last Updated</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button onclick="manualScrape()" id="scrapeBtn">
+                🔄 Scrape Now
+            </button>
+        </div>
+
+        <div id="message"></div>
+        
+        <div id="newsContainer" class="news-grid">
+            <div class="loading">Loading news...</div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api';
+
+        // Fetch and display news
+        async function loadNews() {
+            try {
+                const response = await fetch(`${API_URL}/news`);
+                const news = await response.json();
+                
+                const container = document.getElementById('newsContainer');
+                
+                if (news.length === 0) {
+                    container.innerHTML = '<div class="loading">No news available. Click "Scrape Now" to fetch latest news.</div>';
+                    return;
+                }
+                
+                container.innerHTML = news.map(article => `
+                    <div class="news-card">
+                        <h2 class="news-title">${article.title}</h2>
+                        <p class="news-description">${article.description}</p>
+                        <div class="news-footer">
+                            <span class="news-source">${article.source}</span>
+                            <a href="${article.link}" target="_blank" class="news-link">Read More →</a>
+                        </div>
+                    </div>
+                `).join('');
+
+                // Update stats
+                document.getElementById('totalNews').textContent = news.length;
+                document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+                
+            } catch (error) {
+                console.error('Error loading news:', error);
+                document.getElementById('newsContainer').innerHTML = 
+                    '<div class="error">Failed to load news. Make sure the server is running.</div>';
+            }
+        }
+
+        // Manual scrape trigger
+        async function manualScrape() {
+            const btn = document.getElementById('scrapeBtn');
+            const messageDiv = document.getElementById('message');
+            
+            btn.disabled = true;
+            btn.textContent = '⏳ Scraping...';
+            
+            try {
+                const response = await fetch(`${API_URL}/scrape`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                
+                messageDiv.innerHTML = '<div class="success">✅ News scraped successfully!</div>';
+                setTimeout(() => messageDiv.innerHTML = '', 3000);
+                
+                // Reload news
+                await loadNews();
+                
+            } catch (error) {
+                messageDiv.innerHTML = '<div class="error">❌ Scraping failed. Check console.</div>';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '🔄 Scrape Now';
+            }
+        }
+
+        // Load news on page load
+        loadNews();
+
+        // Auto-refresh every 5 minutes
+        setInterval(loadNews, 300000);
+    </script>
+</body>
+</html>
